@@ -156,6 +156,7 @@ class BriefDraft(BaseModel):
     summary: str = Field(description="2-3 sentences on the market for this role and location")
     insights: list[BriefInsightDraft] = Field(min_length=1, max_length=7)
     recommended_title: str
-    lead_skills: list[str] = Field(min_length=1, max_length=6, description="Chosen only from the skills in the facts")
+    lead_skills: list[str] = Field(default_factory=list, max_length=6,
+                                   description="Chosen only from the skills in the facts; empty if there are none")
     outlook: Outlook
     outlook_reason: str = Field(description="One line")

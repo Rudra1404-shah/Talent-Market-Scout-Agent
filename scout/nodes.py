@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -220,7 +221,10 @@ def broaden(state: ScoutState) -> dict[str, Any]:
     # Guarantee the search actually gets wider even if the LLM changed nothing useful.
     new["max_days_old"] = max(new["max_days_old"], min(120, old["max_days_old"] * 2))
     if attempt >= 2:
+        # Last retry: search descriptions too, across the whole country.
         new["title_only"] = False
+        if new["location"]:
+            new["location"] = ""
     return {
         "search_plan": new,
         "broaden_retries": attempt,
@@ -232,28 +236,39 @@ def broaden(state: ScoutState) -> dict[str, Any]:
 
 # =============================================================================== analysis
 
-def analyse(state: ScoutState) -> dict[str, Any]:
-    """Step 4 (LLM): per posting, confirm relevance and extract skills, in batches."""
-    req = state["request"]
-    postings = [Posting.model_validate(p) for p in state.get("postings", {}).values()]
-    system = prompts.ANALYSE.format(role=req["role"], location=req["location"])
-    analysis: dict[str, dict[str, Any]] = {}
-    warnings: list[str] = []
+def make_batches(state: ScoutState) -> list[dict[str, Any]]:
+    """Split postings into batches small enough for one LLM call (the Send payloads)."""
+    postings = list(state.get("postings", {}).values())
     size = settings.analysis_batch_size
-    for start in range(0, len(postings), size):
-        batch = postings[start:start + size]
-        payload = [{"id": p.id, "title": p.title, "company": p.company,
-                    "description": p.description[:settings.description_chars]} for p in batch]
-        try:
-            result = structured(BatchAnalysis, [SystemMessage(system), HumanMessage(json.dumps(payload))])
-            by_id = {a.id: a for a in result.postings}
-        except StructuredOutputError as exc:
-            by_id = {}
-            warnings.append(f"Analysis of postings {start + 1}-{start + len(batch)} failed ({exc}); "
-                            "kept them as relevant with no skills.")
-        for p in batch:
-            a = by_id.get(p.id)
-            analysis[p.id] = {"relevant": a.relevant if a else True, "skills": a.skills if a else []}
+    return [{"request": state["request"], "batch": postings[i:i + size],
+             "label": f"{i + 1}-{min(i + size, len(postings))} of {len(postings)}"}
+            for i in range(0, len(postings), size)]
+
+
+def analyse_batch(payload: dict[str, Any]) -> dict[str, Any]:
+    """Step 4 (LLM), one batch: confirm relevance and extract skills per posting.
+
+    Runs once per batch, in parallel, via LangGraph's Send API. Each run returns its
+    slice of `analysis`; the state reducer merges the slices (fan-in) before `compute`.
+    """
+    req = payload["request"]
+    batch = [Posting.model_validate(p) for p in payload["batch"]]
+    system = prompts.ANALYSE.format(role=req["role"], location=req["location"])
+    items = [{"id": p.id, "title": p.title, "company": p.company,
+              "description": p.description[:settings.description_chars]} for p in batch]
+    warnings: list[str] = []
+    try:
+        result = structured(BatchAnalysis, [SystemMessage(system), HumanMessage(json.dumps(items))])
+        by_id = {a.id: a for a in result.postings}
+    except StructuredOutputError as exc:
+        by_id = {}
+        warnings.append(f"Analysis of postings {payload['label']} failed ({exc}); kept them as relevant with no skills.")
+    missing = [p.id for p in batch if p.id not in by_id]
+    if by_id and missing:
+        warnings.append(f"The model skipped {len(missing)} posting(s) in batch {payload['label']}; "
+                        "kept them as relevant with no skills.")
+    analysis = {p.id: {"relevant": by_id[p.id].relevant if p.id in by_id else True,
+                       "skills": by_id[p.id].skills if p.id in by_id else []} for p in batch}
     return {"analysis": analysis, "warnings": warnings}
 
 
@@ -276,6 +291,12 @@ def compute(state: ScoutState) -> dict[str, Any]:
     if requested and currency and requested.upper() != currency:
         notes.append(f"Pay is reported in {currency}, the currency of the postings; "
                      f"no conversion to {requested.upper()} was made.")
+    analysis = state.get("analysis", {})
+    rejected = [p.title for p in postings if not analysis.get(p.id, {}).get("relevant", True)]
+    if rejected:
+        sample = "; ".join(t for t, _ in Counter(rejected).most_common(5))
+        notes.append(f"{len(rejected)} of {len(postings)} title-matched postings were judged not relevant "
+                     f"to the role by the model and excluded (most common: {sample}).")
     if notes:
         update["assumptions"] = notes
     return update

@@ -76,3 +76,52 @@ def test_thin_disclosure_uses_labelled_estimated_band(fake_llm, jobs):
     band = MarketBrief.model_validate(result["brief"]).recommendations.salary_band
     assert band.basis == "estimated" and band.confidence == "Medium"
     assert "Estimated salary band" in result["brief_markdown"]
+
+
+def test_large_result_set_is_analysed_in_parallel_batches(fake_llm, jobs):
+    jobs.per_title = 120                       # 2 titles x 120 = 240 postings (> 200)
+    result = build_graph().invoke({"raw_request": {"role": "Data Analyst", "location": "Bangalore"}}, _cfg())
+    assert len(result["postings"]) == 240
+    assert fake_llm.structured_calls.count("BatchAnalysis") == 10         # ceil(240 / 25)
+    assert set(result["analysis"]) == set(result["postings"])           # every batch merged
+    assert MarketBrief.model_validate(result["brief"]).run_notes.postings_analysed == 240
+
+
+def test_failed_batch_is_kept_and_reported(fake_llm, jobs):
+    from scout.schemas import BatchAnalysis
+    jobs.per_title = 120
+    ok = fake_llm.handlers[BatchAnalysis]
+
+    def flaky(messages):
+        if '"Data Analyst-0"' in messages[-1].content or "Data Analyst-0\"" in messages[-1].content:
+            raise ValueError("malformed JSON")
+        return ok(messages)
+
+    fake_llm.handlers[BatchAnalysis] = flaky
+    result = build_graph().invoke({"raw_request": {"role": "Data Analyst", "location": "Bangalore"}}, _cfg())
+    brief = MarketBrief.model_validate(result["brief"])
+    assert brief.run_notes.postings_analysed == 240
+    assert any("failed" in w and "kept them as relevant" in w for w in brief.run_notes.warnings)
+
+
+def test_rejected_postings_are_reported(fake_llm, jobs):
+    from scout.schemas import BatchAnalysis, PostingAnalysis
+    import json as _json
+
+    def reject_seniors(messages):
+        items = _json.loads(messages[-1].content)
+        return BatchAnalysis(postings=[PostingAnalysis(id=i["id"], relevant=not i["title"].startswith("Senior"),
+                                                       skills=["SQL"]) for i in items])
+
+    fake_llm.handlers[BatchAnalysis] = reject_seniors
+    result = build_graph().invoke({"raw_request": {"role": "Data Analyst", "location": "Bangalore"}}, _cfg())
+    brief = MarketBrief.model_validate(result["brief"])
+    assert brief.run_notes.postings_analysed < len(result["postings"])
+    assert any("judged not relevant" in a and "Senior" in a for a in brief.run_notes.assumptions)
+
+
+def test_second_broaden_searches_whole_country(fake_llm, jobs):
+    jobs.per_title = 2
+    build_graph().invoke({"raw_request": {"role": "Data Analyst", "location": "Bangalore"}}, _cfg())
+    assert jobs.calls[-1]["location"] == ""                 # last retry widened to the whole country
+    assert jobs.calls[0]["location"] == "Bangalore"

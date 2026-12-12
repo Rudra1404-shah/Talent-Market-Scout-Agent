@@ -31,7 +31,7 @@ STEP_LABELS: dict[str, str] = {
     "tools": "Fetched postings from Adzuna",
     "collect": "Removed duplicates and off-target postings",
     "broaden": "Too few postings: broadened the search",
-    "analyse": "Analysed postings for relevance and skills",
+    "analyse_batch": "Analysed a batch of postings for relevance and skills",
     "compute": "Computed pay, demand and skill statistics",
     "write_brief": "Wrote the market brief",
 }

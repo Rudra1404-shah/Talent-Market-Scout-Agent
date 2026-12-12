@@ -5,8 +5,9 @@ CLARITY = """You check whether a hiring request is specific enough to research t
 A request is CLEAR when both of these hold:
 - The role names one occupation. "Engineer", "Analyst", "Manager", "Consultant" or "Designer" on its own
   is NOT clear: say which kind (software, civil, data, product, ...). "Data Analyst" or "Nurse" is clear.
-- The location can be searched: a city, metro area, region or country. A state or large region (e.g. "Texas")
-  is ambiguous only if it is unclear whether the user means the whole region or one city; ask.
+- The location can be searched: a city, metro area, region or country. A well-known city ("Pune", "Austin",
+  "London") is clear: never ask the user to confirm it. A state or large region (e.g. "Texas") is ambiguous
+  only if it is unclear whether the user means the whole region or one city; ask.
 
 Seniority, work mode and currency are optional. Never ask about them unless the user raised them.
 
@@ -55,13 +56,16 @@ Do not answer in text; only call the tool."""
 ANALYSE = """You read job postings for the role "{role}" in {location}.
 For every posting return:
 - id: exactly as given.
-- relevant: true only if the posting is for this role (same occupation; any seniority unless the user
-  asked for one). Recruiter ads for a different role, or a different occupation that shares a word
-  (e.g. "Sales Engineer" for "Software Engineer"), are not relevant.
+- relevant: true if the job's main work is the same occupation as the requested role, whatever the
+  seniority (unless the user asked for one), specialisation or wording of the title. For "Data Analyst",
+  "Senior Analyst, Reporting & Analytics", "BI Analyst" or "Data Management Analyst" are relevant.
+  false only for a clearly different occupation that happens to share a word (e.g. "Sales Engineer" for
+  "Software Engineer", "Data Entry Operator" or "Data Engineer" for "Data Analyst"), or for ads that are
+  not a job (training courses, recruiter spam). When unsure, mark it relevant.
 - skills: the concrete skills, tools, languages and certifications the posting asks for, using standard
   names ("PostgreSQL", not "postgres"). Do not include soft skills unless they are explicitly required,
   and do not guess skills the text does not mention.
-Return one entry per posting, in the same order."""
+Return exactly one entry for EVERY posting given, in the same order. Do not skip any."""
 
 BRIEF = """You write a short labour-market brief for a recruitment account manager to hand to a client.
 

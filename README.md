@@ -1,53 +1,166 @@
 # Talent Market Scout Agent
 
-A human-in-the-loop LangGraph agent that turns a hiring request ("Data Analyst, Bangalore") into an
-evidence-backed market brief: how many postings are open, what they pay, which skills employers want,
-and how hard the role will be to fill. It asks clarifying questions when the request is ambiguous.
+A human-in-the-loop agent, built with **LangGraph** and **LangChain**, that turns a hiring request
+("Data Analyst, Bangalore") into an evidence-backed market brief: how many postings are open, what
+they pay, which skills employers ask for, and how hard the role will be to fill. When the request is
+ambiguous ("Engineer, Texas") it pauses, asks 1–3 questions, and resumes with the answers.
 
-> Work in progress: full README (architecture, limitations, samples) is coming on Day 2.
+- **Graph:** an explicit `StateGraph` with a typed state, two routing decisions, a clarifying
+  `interrupt()`, tool calling, and parallel batch analysis with `Send`.
+- **Data:** live postings from the [Adzuna API](https://developer.adzuna.com/). No scraping.
+- **LLM:** OpenAI via `langchain-openai`. Every model output is a Pydantic model.
+- **Traceable numbers:** all statistics are computed in Python from the postings. The LLM only writes
+  the narrative, citing numbered facts, and every insight links back to sample postings.
+- **UI:** FastAPI with server-rendered Jinja2 templates, plus a CLI.
+
+Sample output: [samples/](samples/README.md) · Design write-up: [WRITEUP.md](WRITEUP.md)
 
 ## Setup
+
+Requires Python 3.11+ (tested on 3.12).
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env   # then fill in OPENAI_API_KEY, ADZUNA_APP_ID, ADZUNA_APP_KEY
+copy .env.example .env
 ```
 
-## Run the web app (FastAPI + Jinja2 templates)
+Fill in `.env`:
+
+| Variable | Where to get it |
+|---|---|
+| `OPENAI_API_KEY` | https://platform.openai.com/api-keys |
+| `OPENAI_MODEL`, `OPENAI_MODEL_STRONG` | Fast model for most steps; stronger model for the brief and as fallback |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Free at https://developer.adzuna.com/ |
+
+`.env` is git-ignored. Never commit it.
+
+## Run
+
+**Web app** (FastAPI + Jinja2):
 
 ```powershell
 .venv\Scripts\python -m scout.web
 ```
 
-Open http://127.0.0.1:8000, enter a role and a location, and follow the run. If the request is
-ambiguous the graph pauses (`interrupt()`) and the page shows the questions; submitting the answers
-resumes the same LangGraph thread with `Command(resume=...)`. The finished brief links every insight
-to the postings behind it and can be downloaded as JSON or Markdown.
+Open http://127.0.0.1:8000, enter a role and a location, and follow the run. If the agent pauses,
+the page shows its questions; submitting the answers resumes the same graph thread.
 
-| Route | Purpose |
-|---|---|
-| `GET /` | Request form and recent runs |
-| `POST /runs` | Start a run in the background, redirect to its page |
-| `GET /runs/{id}` | Progress, clarifying questions, the brief, or the error |
-| `POST /runs/{id}/answers` | Answer the questions and resume the paused graph |
-| `GET /runs/{id}/brief.json`, `/brief.md` | Download the brief |
-| `GET /api/runs/{id}` | Run status as JSON (polled by the progress page) |
-
-Runs are kept in memory (`MemorySaver`), so they are lost when the server restarts.
-
-## Run from the command line
+**Command line:**
 
 ```powershell
 .venv\Scripts\python -m scout "Data Analyst" "Bangalore"
 .venv\Scripts\python -m scout "Engineer" "Texas"
+.venv\Scripts\python -m scout "Engineer" "Texas" --answer "Software engineer" --answer "Austin" --non-interactive
 ```
 
-The second one pauses and asks questions in the terminal. Each run writes `brief.json`, `brief.md` and
-`questions.json` to `runs/<role>-<location>-<time>/`.
+Options: `--seniority`, `--work-mode remote|hybrid|on-site`, `--currency`, `--out DIR`, `-v`.
+Each run writes `brief.json`, `brief.md` and `questions.json` to `runs/<role>-<location>-<time>/`.
 
-## Tests (offline, no keys needed)
+**Tests** (offline: a scripted fake LLM and a fake jobs client, no keys needed):
 
 ```powershell
 .venv\Scripts\python -m pytest -q
 ```
+
+## How it works
+
+```
+START → intake → assess_clarity ──(clear?)──► plan_search → fetch → tools → collect
+                    ▲      │ no                                ▲              │ (enough postings?)
+                    │      ▼                                   │   too few,   │
+                    └─ clarify  ⏸ interrupt()               broaden ◄─ < 2 retries
+                                                                              │ yes / retries used up
+                                                          Send × N batches    ▼
+                        END ◄─ write_brief ◄─ compute ◄─ analyse_batch (parallel)
+```
+
+| Node | Job | LLM? |
+|---|---|---|
+| `intake` | Store the raw request, initialise counters | — |
+| `assess_clarity` | **Decision 1.** Is the role one occupation and the location searchable? Normalises the request (country code, etc.) | ✓ `ClarityAssessment` |
+| `clarify` | `interrupt()` with 1–3 questions; resumed with `Command(resume=answers)`, then back to `assess_clarity`. After 2 rounds the agent stops asking and records its assumption | — |
+| `plan_search` | Title variants, location, date range, target count | ✓ `SearchPlan` |
+| `fetch` | The model, bound to the `search_jobs` `@tool`, decides the tool calls (falls back to calling it directly if the model answers in text) | ✓ tool calling |
+| `tools` | LangGraph `ToolNode` runs the calls; postings travel as the tool's artifact | — |
+| `collect` | Dedupe (title + company + location), title pre-filter, record Adzuna's match counts | — |
+| `broaden` | **Decision 2.** Too few postings: widen titles, place, date range; the last retry searches descriptions across the whole country | ✓ `SearchPlan` |
+| `analyse_batch` | One task per 25 postings, in parallel via `Send`: relevance and skills | ✓ `BatchAnalysis` |
+| `compute` | Every number, in Python ([stats.py](scout/stats.py)) | — |
+| `write_brief` | Narrative from numbered facts; confidence, counts and evidence attached in Python | ✓ `BriefDraft` |
+
+### State
+
+[`ScoutState`](scout/state.py) is a `TypedDict`. Each field is documented in the file. Reducers:
+`clarifications`, `assumptions` and `warnings` append (`operator.add`); `messages` uses `add_messages`
+for the tool-calling step; `analysis` merges the dicts written by the parallel batches.
+
+### Confidence and outlook
+
+| Tag | Rule | Why |
+|---|---|---|
+| High | ≥ 30 postings behind the finding | A few unusual ads or one big employer cannot swing it |
+| Medium | 10–29 postings, or any figure based on salary **estimates** | Real signal, but a handful of postings could shift it |
+| Low | < 10 postings | Directional only |
+
+An insight takes the confidence of the weakest fact it cites. The hiring outlook (Favourable /
+Competitive / Hard to fill) is chosen by the model from posting volume, number of distinct employers,
+recency and skill specialisation, with a one-line reason.
+
+### Salary handling
+
+- Adzuna marks some salaries as its own estimate (`salary_is_predicted=1`). These are **never counted as
+  disclosed pay**. They're kept in separate `salary_estimated_*` fields and summarised separately.
+- The recommended band uses disclosed pay when at least 5 postings publish it. Otherwise it falls back to
+  estimates, labelled **"Estimated"**, at Medium confidence at most.
+- Pay is converted to annual in the postings' currency. If the period isn't stated, it's inferred from
+  the amount per currency (hourly × 2080, monthly × 12) and recorded as an assumption. Outliers beyond
+  3 × IQR are dropped.
+
+### Failure handling
+
+| Failure | What happens |
+|---|---|
+| Adzuna timeout / 429 / 5xx | Retried with exponential backoff (1, 2, 4 s); a search that still fails becomes a warning in the brief |
+| Malformed LLM output | Pydantic validation error → retry → strong model → rule-based fallback (plan, analysis or a facts-only brief) |
+| Model skips the tool call | The node calls `search_jobs` itself from the plan |
+| Model skips postings in a batch | They are kept as relevant with no skills and the brief says so |
+| Too few postings | Up to 2 broadened retries, then continue and flag the thin evidence |
+| Vague answer to a question | One more round of questions at most, then proceed with a stated assumption |
+| > 200 postings | Batches of 25 analysed in parallel |
+| Unsupported country | Warning; the brief reports that no postings were found |
+
+## Project layout
+
+```
+scout/
+  graph.py         StateGraph, routing functions
+  state.py         ScoutState
+  nodes.py         node functions
+  prompts.py       system prompts
+  schemas.py       Pydantic models (postings, LLM outputs, the brief)
+  tools.py         search_jobs @tool
+  sources/adzuna.py  Adzuna client: paging, retries, disk cache
+  stats.py, salary.py  all numbers
+  llm.py           structured output with retry and fallback
+  render.py        brief → Markdown
+  web/             FastAPI app, Jinja2 templates, CSS
+tests/             offline tests with a fake LLM and jobs client
+samples/           two real runs
+```
+
+## Known limitations
+
+- **Short descriptions:** Adzuna returns only the first ~500 characters of each description, so skill
+  counts understate what employers ask for (e.g. SQL appears in 7% of Bangalore Data Analyst postings).
+  Skill findings are usually Low confidence for this reason.
+- **Pay in India:** few Indian postings publish pay (6 of 75 in the sample), and Adzuna provides no
+  salary estimates for India, so Indian salary bands rest on few postings.
+- **One source:** results reflect Adzuna's coverage only. Deduplication is within Adzuna.
+- **Outlook is a judgement:** without candidate-supply data, the outlook is inferred from demand-side
+  signals only.
+- **No currency conversion:** pay is reported in the postings' currency, and a different requested
+  currency is noted but not converted.
+- **In-memory state:** web runs use `MemorySaver` and are lost when the server restarts. There's no
+  long-term memory of user preferences.
+- **Live data:** counts change daily, so re-running a sample gives different numbers.

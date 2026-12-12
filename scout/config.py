@@ -34,7 +34,7 @@ class Settings:
 
     max_broaden_retries: int = 2      # spec: broaden at most twice
     max_clarify_rounds: int = 2       # ask, then ask once more at most, then assume
-    analysis_batch_size: int = 50     # postings per LLM analysis call
+    analysis_batch_size: int = 25     # postings per LLM analysis call (batches run in parallel)
     description_chars: int = 600      # description text sent to the LLM per posting
 
 

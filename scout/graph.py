@@ -5,7 +5,8 @@
                           |      v                                   |   (enough?)     |
                           +--- clarify [interrupt]                broaden <-- too few --+
                                                                                        | yes / retries used
-                                              END <- write_brief <- compute <- analyse <+
+                                                                    Send x N batches   v
+                           END <- write_brief <- compute <- analyse_batch (parallel) <-+
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
+from langgraph.types import Send
 
 from . import nodes
 from .config import settings
@@ -28,13 +30,19 @@ def route_clarity(state: ScoutState) -> Literal["clarify", "plan_search"]:
     return "plan_search" if state.get("is_clear") else "clarify"
 
 
-def route_enough(state: ScoutState) -> Literal["analyse", "broaden"]:
-    """Decision 2: enough relevant postings? If not, broaden (at most twice), then continue anyway."""
-    if state.get("relevant_count", 0) >= settings.min_postings:
-        return "analyse"
-    if state.get("broaden_retries", 0) < settings.max_broaden_retries:
+def route_enough(state: ScoutState) -> str | list[Send]:
+    """Decision 2: enough relevant postings? If not, broaden (at most twice), then continue anyway.
+
+    Continuing fans out: one `analyse_batch` task per batch of postings, run in parallel
+    with the Send API. With no postings at all there is nothing to analyse, so go to `compute`.
+    """
+    if (state.get("relevant_count", 0) < settings.min_postings
+            and state.get("broaden_retries", 0) < settings.max_broaden_retries):
         return "broaden"
-    return "analyse"
+    batches = nodes.make_batches(state)
+    if not batches:
+        return "compute"
+    return [Send("analyse_batch", b) for b in batches]
 
 
 def build_graph(checkpointer: BaseCheckpointSaver | None = None):
@@ -47,7 +55,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None):
     g.add_node("tools", ToolNode(TOOLS))
     g.add_node("collect", nodes.collect)
     g.add_node("broaden", nodes.broaden)
-    g.add_node("analyse", nodes.analyse)
+    g.add_node("analyse_batch", nodes.analyse_batch)
     g.add_node("compute", nodes.compute)
     g.add_node("write_brief", nodes.write_brief)
 
@@ -58,9 +66,9 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None):
     g.add_edge("plan_search", "fetch")
     g.add_edge("fetch", "tools")
     g.add_edge("tools", "collect")
-    g.add_conditional_edges("collect", route_enough, ["analyse", "broaden"])
+    g.add_conditional_edges("collect", route_enough, ["broaden", "analyse_batch", "compute"])
     g.add_edge("broaden", "fetch")
-    g.add_edge("analyse", "compute")
+    g.add_edge("analyse_batch", "compute")          # fan-in: waits for every batch
     g.add_edge("compute", "write_brief")
     g.add_edge("write_brief", END)
 

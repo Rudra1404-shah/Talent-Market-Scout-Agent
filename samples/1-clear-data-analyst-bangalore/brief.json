@@ -1,0 +1,108 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "generated_at": "2026-12-12T09:23:00.022168Z",
+  "summary": "The Data Analyst job market in Bangalore is active, with a high number of postings and a broad range of employers hiring. Pay transparency is limited, but disclosed salaries suggest competitive compensation for the role. Key skills in demand include analytics, reporting, and SQL, with Python and data science also appearing in several postings.",
+  "insights": [
+    {
+      "text": "There were 75 relevant Data Analyst postings in Bangalore in the last 30 days, with 31 posted in the last 7 days and a median posting age of 8 days, indicating steady demand.",
+      "confidence": "High",
+      "n_postings": 75,
+      "evidence_ids": [
+        "adzuna:6000795354",
+        "adzuna:5986478519",
+        "adzuna:5991326024",
+        "adzuna:5979863810",
+        "adzuna:5981042737"
+      ]
+    },
+    {
+      "text": "63 distinct employers are hiring for Data Analyst roles, with the most active employer posting only 3 jobs, suggesting demand is spread across many companies.",
+      "confidence": "High",
+      "n_postings": 75,
+      "evidence_ids": [
+        "adzuna:6000795354",
+        "adzuna:5986478519",
+        "adzuna:5991326024",
+        "adzuna:5979863810",
+        "adzuna:5981042737"
+      ]
+    },
+    {
+      "text": "Only 6 out of 75 postings (8%) disclosed pay, so salary transparency is low for this role.",
+      "confidence": "High",
+      "n_postings": 75,
+      "evidence_ids": [
+        "adzuna:5981042737",
+        "adzuna:5967974292",
+        "adzuna:5987233012",
+        "adzuna:5964494066",
+        "adzuna:5997996462"
+      ]
+    },
+    {
+      "text": "Where pay is disclosed, the median annual salary is INR 1,275,000, with the middle 50% of salaries ranging from INR 1,100,000 to INR 1,562,500.",
+      "confidence": "Low",
+      "n_postings": 6,
+      "evidence_ids": [
+        "adzuna:5981042737",
+        "adzuna:5967974292",
+        "adzuna:5987233012",
+        "adzuna:5964494066",
+        "adzuna:5997996462"
+      ]
+    },
+    {
+      "text": "The most requested skills are analytics (11% of postings), reporting (9%), SQL (7%), data analysis (5%), and Python (4%).",
+      "confidence": "Low",
+      "n_postings": 3,
+      "evidence_ids": [
+        "adzuna:5989225268",
+        "adzuna:5990446844",
+        "adzuna:5989799311",
+        "adzuna:5996926719",
+        "adzuna:5987835937"
+      ]
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "salary_band": {
+      "basis": "disclosed",
+      "currency": "INR",
+      "period": "annual",
+      "low": 1100000.0,
+      "median": 1275000.0,
+      "high": 1562500.0,
+      "n_postings": 6,
+      "confidence": "Low",
+      "note": "Middle 50% of pay published by employers."
+    },
+    "lead_skills": [
+      "Analytics",
+      "Reporting",
+      "SQL",
+      "Data Analysis",
+      "Python"
+    ]
+  },
+  "hiring_outlook": {
+    "rating": "Competitive",
+    "reason": "High number of postings, many distinct employers, and moderate skill specialisation indicate a competitive market."
+  },
+  "run_notes": {
+    "clarifications": [],
+    "postings_fetched": 87,
+    "postings_analysed": 75,
+    "broaden_retries": 0,
+    "sources": [
+      "adzuna"
+    ],
+    "assumptions": [
+      "Bangalore refers to the city in India",
+      "Salary period was not stated, so it was inferred from the amount (annual: 6); hourly x 2080, monthly x 12.",
+      "6 of 81 title-matched postings were judged not relevant to the role by the model and excluded (most common: Digital Quality Analyst - Web Analytics and Marketing Tags/Pixels; Data Operation Analyst; Analyst - Data Engineer; Data Management Analyst (EMEA Time Zone); GIS Analyst - Data Solutions)."
+    ],
+    "warnings": []
+  }
+}

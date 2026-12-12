@@ -64,7 +64,7 @@ class _Bound:
         return AIMessage(content="", tool_calls=[
             {"name": "search_jobs", "id": f"call_{i}", "type": "tool_call",
              "args": {"title": t, "location": plan["location"], "country_code": plan["country_code"],
-                      "max_days_old": plan["max_days_old"], "limit": 60, "title_only": plan["title_only"]}}
+                      "max_days_old": plan["max_days_old"], "limit": plan["target_postings"], "title_only": plan["title_only"]}}
             for i, t in enumerate(plan["title_variants"])])
 
 

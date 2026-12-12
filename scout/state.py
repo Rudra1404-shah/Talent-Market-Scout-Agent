@@ -9,6 +9,11 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 
+def merge_dicts(left: dict | None, right: dict | None) -> dict:
+    """Reducer: combine the per-batch analysis results written by parallel Send tasks."""
+    return {**(left or {}), **(right or {})}
+
+
 class ScoutState(TypedDict, total=False):
     # --- input -----------------------------------------------------------------
     raw_request: dict[str, Any]          # what the user typed: role, location, optional details
@@ -30,7 +35,8 @@ class ScoutState(TypedDict, total=False):
     broaden_retries: int                 # 0..2
 
     # --- analysis and output -----------------------------------------------------
-    analysis: dict[str, dict[str, Any]]  # per-posting {relevant, skills} from the LLM
+    # per-posting {relevant, skills} from the LLM; parallel batches each add their slice
+    analysis: Annotated[dict[str, dict[str, Any]], merge_dicts]
     stats: dict[str, Any]                # numbers computed in Python
     brief: dict[str, Any]                # final MarketBrief (JSON-ready)
     brief_markdown: str

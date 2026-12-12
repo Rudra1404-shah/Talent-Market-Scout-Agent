@@ -1,0 +1,21 @@
+{
+  "request": {
+    "role": "Engineer",
+    "location": "Texas",
+    "seniority": null,
+    "work_mode": null,
+    "currency": null
+  },
+  "rounds": [
+    {
+      "questions": [
+        "Which kind of engineer: software, civil, mechanical or electrical?",
+        "Do you mean the whole Texas state or a specific city in Texas?"
+      ],
+      "answers": {
+        "Which kind of engineer: software, civil, mechanical or electrical?": "Software engineer",
+        "Do you mean the whole Texas state or a specific city in Texas?": "Austin"
+      }
+    }
+  ]
+}
