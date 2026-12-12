@@ -1,0 +1,67 @@
+"""The LangGraph StateGraph: nodes, edges and the two routing decisions.
+
+    START -> intake -> assess_clarity --(clear?)--> plan_search -> fetch -> tools -> collect
+                          ^      | no                                ^                 |
+                          |      v                                   |   (enough?)     |
+                          +--- clarify [interrupt]                broaden <-- too few --+
+                                                                                       | yes / retries used
+                                              END <- write_brief <- compute <- analyse <+
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.prebuilt import ToolNode
+
+from . import nodes
+from .config import settings
+from .state import ScoutState
+from .tools import TOOLS
+
+
+def route_clarity(state: ScoutState) -> Literal["clarify", "plan_search"]:
+    """Decision 1: ask the user, or go straight to planning."""
+    return "plan_search" if state.get("is_clear") else "clarify"
+
+
+def route_enough(state: ScoutState) -> Literal["analyse", "broaden"]:
+    """Decision 2: enough relevant postings? If not, broaden (at most twice), then continue anyway."""
+    if state.get("relevant_count", 0) >= settings.min_postings:
+        return "analyse"
+    if state.get("broaden_retries", 0) < settings.max_broaden_retries:
+        return "broaden"
+    return "analyse"
+
+
+def build_graph(checkpointer: BaseCheckpointSaver | None = None):
+    g = StateGraph(ScoutState)
+    g.add_node("intake", nodes.intake)
+    g.add_node("assess_clarity", nodes.assess_clarity)
+    g.add_node("clarify", nodes.clarify)
+    g.add_node("plan_search", nodes.plan_search)
+    g.add_node("fetch", nodes.fetch)
+    g.add_node("tools", ToolNode(TOOLS))
+    g.add_node("collect", nodes.collect)
+    g.add_node("broaden", nodes.broaden)
+    g.add_node("analyse", nodes.analyse)
+    g.add_node("compute", nodes.compute)
+    g.add_node("write_brief", nodes.write_brief)
+
+    g.add_edge(START, "intake")
+    g.add_edge("intake", "assess_clarity")
+    g.add_conditional_edges("assess_clarity", route_clarity, ["clarify", "plan_search"])
+    g.add_edge("clarify", "assess_clarity")          # re-assess with the answers added
+    g.add_edge("plan_search", "fetch")
+    g.add_edge("fetch", "tools")
+    g.add_edge("tools", "collect")
+    g.add_conditional_edges("collect", route_enough, ["analyse", "broaden"])
+    g.add_edge("broaden", "fetch")
+    g.add_edge("analyse", "compute")
+    g.add_edge("compute", "write_brief")
+    g.add_edge("write_brief", END)
+
+    return g.compile(checkpointer=checkpointer or MemorySaver())

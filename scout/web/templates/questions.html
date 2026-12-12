@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}A few questions · Talent Market Scout{% endblock %}
+{% block content %}
+<section class="card">
+  <span class="badge status-paused">Paused for your input</span>
+  <h1 class="h2">A few questions before I search</h1>
+  <p class="muted">Your request: <strong>{{ run.request.role }}</strong> in <strong>{{ run.request.location }}</strong>.
+    A short answer is enough; if you skip a question I'll make a reasonable assumption and say so in the brief.</p>
+
+  <form class="form" method="post" action="/runs/{{ run.id }}/answers">
+    {% for q in run.questions %}
+    <label>{{ q }}
+      <input name="answer_{{ loop.index0 }}" {% if loop.first %}autofocus{% endif %}>
+    </label>
+    {% endfor %}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Continue</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

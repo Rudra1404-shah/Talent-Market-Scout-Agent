@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>How hard will this role be to hire?</h1>
+  <p class="muted">Enter a role and a location. The agent asks if anything is unclear, gathers live job postings,
+    and writes a market brief: demand, pay, skills and hiring outlook.</p>
+</section>
+
+<form class="card form" method="post" action="/runs">
+  {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+  <div class="grid-2">
+    <label>Role
+      <input name="role" required placeholder="e.g. Data Analyst" value="{{ form.role or '' }}" autofocus>
+    </label>
+    <label>Location
+      <input name="location" required placeholder="e.g. Bangalore" value="{{ form.location or '' }}">
+    </label>
+  </div>
+  <details {% if form.seniority or form.work_mode or form.currency %}open{% endif %}>
+    <summary>Optional details</summary>
+    <div class="grid-3">
+      <label>Seniority
+        <input name="seniority" placeholder="e.g. senior" value="{{ form.seniority or '' }}">
+      </label>
+      <label>Work mode
+        <select name="work_mode">
+          {% for m in work_modes %}
+          <option value="{{ m }}" {% if form.work_mode == m %}selected{% endif %}>{{ m or 'any' }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Currency
+        <input name="currency" placeholder="e.g. INR" maxlength="3" value="{{ form.currency or '' }}">
+      </label>
+    </div>
+  </details>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Scout the market</button>
+    <span class="muted small">Try “Data Analyst, Bangalore” (clear) or “Engineer, Texas” (the agent will ask).</span>
+  </div>
+</form>
+
+{% if recent %}
+<section>
+  <h2 class="section-title">Recent runs</h2>
+  <ul class="run-list">
+    {% for r in recent %}
+    <li>
+      <a href="/runs/{{ r.id }}">{{ r.request.role }} · {{ r.request.location }}</a>
+      <span class="badge status-{{ r.status }}">{{ r.status }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

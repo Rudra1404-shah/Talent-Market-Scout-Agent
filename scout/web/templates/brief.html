@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% set rec = brief.recommendations %}
+{% set notes = brief.run_notes %}
+{% set outlook_class = {"Favourable": "good", "Competitive": "warn", "Hard to fill": "bad"}[brief.hiring_outlook.rating] %}
+{% block title %}{{ brief.role }}, {{ brief.location }} · Talent Market Scout{% endblock %}
+{% block content %}
+<section class="brief-head">
+  <div>
+    <p class="eyebrow">Talent market brief</p>
+    <h1>{{ brief.role }} <span class="muted">· {{ brief.location }}</span></h1>
+    <p class="muted small">Based on {{ notes.postings_analysed }} relevant postings
+      ({{ notes.postings_fetched }} fetched) from {{ notes.sources | join(", ") or "no sources" }}</p>
+  </div>
+  <div class="downloads">
+    <a class="btn btn-ghost" href="/runs/{{ run.id }}/brief.json">JSON</a>
+    <a class="btn btn-ghost" href="/runs/{{ run.id }}/brief.md">Markdown</a>
+  </div>
+</section>
+
+<section class="grid-outlook">
+  <div class="card outlook outlook-{{ outlook_class }}">
+    <p class="eyebrow">Hiring outlook</p>
+    <p class="outlook-rating">{{ brief.hiring_outlook.rating }}</p>
+    <p>{{ brief.hiring_outlook.reason }}</p>
+  </div>
+  <div class="card">
+    <p class="eyebrow">Summary</p>
+    <p class="lead">{{ brief.summary }}</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="section-title">Insights</h2>
+  <table class="insights">
+    <thead><tr><th>Finding</th><th>Confidence</th><th>Postings</th><th>Evidence</th></tr></thead>
+    <tbody>
+    {% for i in brief.insights %}
+      <tr>
+        <td>{{ i.text }}</td>
+        <td><span class="badge conf-{{ i.confidence | lower }}">{{ i.confidence }}</span></td>
+        <td class="num">{{ i.n_postings }}</td>
+        <td class="evidence">
+          {% for pid in i.evidence_ids %}
+            {% set e = evidence.get(pid) %}
+            {% if e and e.url %}
+            <a href="{{ e.url }}" target="_blank" rel="noopener noreferrer"
+               title="{{ e.title }}{% if e.company %} · {{ e.company }}{% endif %}">{{ loop.index }}</a>
+            {% endif %}
+          {% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Confidence: High = 30+ postings, Medium = 10–29, Low = under 10.
+    Evidence links open sample postings behind each finding.</p>
+</section>
+
+<section class="grid-3 cards">
+  <div class="card">
+    <p class="eyebrow">Advertise as</p>
+    <p class="big">{{ rec.job_title }}</p>
+  </div>
+  <div class="card">
+    <p class="eyebrow">Salary band (annual)</p>
+    {% if rec.salary_band %}
+      {% set b = rec.salary_band %}
+      <p class="big">{{ b.currency }} {{ "{:,.0f}".format(b.low) }} – {{ "{:,.0f}".format(b.high) }}</p>
+      <p class="muted small">Median {{ "{:,.0f}".format(b.median) }} · middle 50% of {{ b.n_postings }} postings that disclose pay</p>
+    {% else %}
+      <p class="muted">Too few postings disclose pay to recommend a band.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <p class="eyebrow">Lead the job description with</p>
+    <div class="chips">{% for s in rec.lead_skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="grid-2 cards">
+  <div class="card">
+    <h2 class="section-title">Most requested skills</h2>
+    {% if stats.skills %}
+    <ul class="bars">
+      {% for s in stats.skills[:10] %}
+      <li>
+        <span class="bar-label">{{ s.skill }}</span>
+        <span class="bar"><span style="width: {{ (s.share * 100) | round(0) }}%"></span></span>
+        <span class="bar-value">{{ s.postings }} · {{ (s.share * 100) | round(0) | int }}%</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">No skills extracted.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2 class="section-title">Top hiring employers</h2>
+    {% if stats.top_employers %}
+    <ol class="employers">
+      {% for e in stats.top_employers[:8] %}<li><span>{{ e.name }}</span><span class="num">{{ e.postings }}</span></li>{% endfor %}
+    </ol>
+    <p class="muted small">{{ stats.distinct_employers }} distinct employers ·
+      {{ stats.salary.disclosed }} of {{ stats.relevant_postings }} postings disclose pay
+      ({{ (stats.salary.disclosure_share * 100) | round(0) | int }}%)</p>
+    {% else %}<p class="muted">No employers found.</p>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="section-title">Run notes</h2>
+  {% if notes.clarifications %}
+  <h3 class="h4">Questions asked</h3>
+  <dl class="qa">
+    {% for c in notes.clarifications %}<dt>{{ c.question }}</dt><dd>{{ c.answer }}</dd>{% endfor %}
+  </dl>
+  {% else %}<p class="muted">No clarifying questions were needed.</p>{% endif %}
+  <ul class="facts">
+    <li>Postings fetched: {{ notes.postings_fetched }}; relevant and analysed: {{ notes.postings_analysed }}</li>
+    <li>Search broadened {{ notes.broaden_retries }} time(s)</li>
+  </ul>
+  {% if notes.assumptions %}
+  <h3 class="h4">Assumptions</h3>
+  <ul>{% for a in notes.assumptions %}<li>{{ a }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if notes.warnings %}
+  <h3 class="h4">Warnings</h3>
+  <ul class="warnings">{% for w in notes.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  {% endif %}
+  <details>
+    <summary>Agent steps</summary>
+    <ol class="steps">{% for label in run.step_labels %}<li>{{ label }}</li>{% endfor %}</ol>
+  </details>
+</section>
+{% endblock %}
