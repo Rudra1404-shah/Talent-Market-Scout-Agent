@@ -29,8 +29,14 @@ def to_markdown(brief: MarketBrief) -> str:
     lines += ["", "## Recommendations", f"- **Job title:** {rec.job_title}"]
     if rec.salary_band:
         b = rec.salary_band
-        lines.append(f"- **Salary band ({b.currency}, annual):** {b.low:,.0f} to {b.high:,.0f} "
-                     f"(median {b.median:,.0f}; middle 50% of {b.n_postings} postings that disclose pay)")
+        label = "Estimated salary band" if b.basis == "estimated" else "Salary band"
+        basis = ("postings with a jobs-board salary estimate" if b.basis == "estimated"
+                 else "postings that disclose pay")
+        lines.append(f"- **{label} ({b.currency}, annual):** {b.low:,.0f} to {b.high:,.0f} "
+                     f"(median {b.median:,.0f}; middle 50% of {b.n_postings} {basis}; "
+                     f"{_BADGE[b.confidence]} confidence)")
+        if b.basis == "estimated":
+            lines.append(f"  - _{b.note}_")
     else:
         lines.append("- **Salary band:** not enough postings disclose pay to recommend one")
     lines.append(f"- **Lead the job description with:** {', '.join(rec.lead_skills) or 'n/a'}")

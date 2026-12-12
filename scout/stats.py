@@ -12,7 +12,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
-from .salary import annual_midpoint
+from .salary import annual_estimate, annual_midpoint
 from .schemas import Confidence, Posting
 
 # Confidence thresholds on the number of postings behind a finding.
@@ -20,6 +20,7 @@ from .schemas import Confidence, Posting
 #   Medium >= 10: a real signal, but a handful of postings could shift it.
 #   Low    <  10: directional only.
 HIGH_MIN, MEDIUM_MIN = 30, 10
+CONFIDENCE_RANK = {"Low": 0, "Medium": 1, "High": 2}
 
 
 def confidence_for(n: int) -> Confidence:
@@ -90,6 +91,37 @@ def _drop_outliers(values: list[float]) -> tuple[list[float], int]:
     return kept, len(values) - len(kept)
 
 
+def _pay_summary(postings: list[Posting], annualise, currency: str | None) -> dict[str, Any]:
+    """Quartiles of annualised pay for the postings `annualise` returns a value for."""
+    points: list[tuple[str, float]] = []
+    inferred: Counter = Counter()
+    other_currency = 0
+    for p in postings:
+        mid = annualise(p)
+        if mid is None:
+            continue
+        if currency and p.currency and p.currency != currency:
+            other_currency += 1
+            continue
+        value, period, was_inferred = mid
+        if was_inferred:
+            inferred[period] += 1
+        points.append((p.id, value))
+    kept, dropped = _drop_outliers([v for _, v in points])
+    kept_set = set(kept)
+    summary: dict[str, Any] = {
+        "count": len(points),
+        "outliers_dropped": dropped,
+        "other_currency_skipped": other_currency,
+        "periods_inferred": dict(inferred),
+        "evidence_ids": [pid for pid, v in points if v in kept_set][:10],
+    }
+    if kept:
+        p25, med, p75 = _quantiles(sorted(kept))
+        summary.update(p25=round(p25), median=round(med), p75=round(p75), n=len(kept))
+    return summary
+
+
 def compute_stats(postings: list[Posting], analysis: dict[str, dict[str, Any]],
                   currency: str | None, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(timezone.utc)
@@ -109,36 +141,22 @@ def compute_stats(postings: list[Posting], analysis: dict[str, dict[str, Any]],
     employers = [{"name": c, "postings": k} for c, k in employer_counter.most_common(10)]
     titles = [{"title": t, "postings": k} for t, k in Counter(p.title for p in relevant).most_common(8)]
 
-    # Compensation (one currency, annual)
-    salary_points: list[tuple[str, float]] = []
-    inferred = Counter()
-    other_currency = 0
-    for p in relevant:
-        mid = annual_midpoint(p)
-        if mid is None:
-            continue
-        if currency and p.currency and p.currency != currency:
-            other_currency += 1
-            continue
-        value, period, was_inferred = mid
-        if was_inferred:
-            inferred[period] += 1
-        salary_points.append((p.id, value))
-    kept_values, dropped = _drop_outliers([v for _, v in salary_points])
-    disclosed_ids = [pid for pid, v in salary_points if v in set(kept_values)]
+    # Compensation (one currency, annual). Disclosed pay and the jobs board's estimates
+    # are summarised separately and never mixed.
+    disclosed = _pay_summary(relevant, annual_midpoint, currency)
+    estimated = _pay_summary(relevant, annual_estimate, currency)
     salary: dict[str, Any] = {
         "currency": currency,
         "period": "annual",
-        "disclosed": len(salary_points),
-        "disclosure_share": round(len(salary_points) / n, 3) if n else 0.0,
-        "outliers_dropped": dropped,
-        "other_currency_skipped": other_currency,
-        "periods_inferred": dict(inferred),
-        "evidence_ids": disclosed_ids[:10],
+        "disclosed": disclosed["count"],
+        "disclosure_share": round(disclosed["count"] / n, 3) if n else 0.0,
+        "outliers_dropped": disclosed["outliers_dropped"],
+        "other_currency_skipped": disclosed["other_currency_skipped"],
+        "periods_inferred": disclosed["periods_inferred"],
+        "evidence_ids": disclosed["evidence_ids"],
+        **{k: disclosed[k] for k in ("p25", "median", "p75", "n") if k in disclosed},
+        "estimated": {**estimated, "share": round(estimated["count"] / n, 3) if n else 0.0},
     }
-    if kept_values:
-        p25, med, p75 = _quantiles(sorted(kept_values))
-        salary.update(p25=round(p25), median=round(med), p75=round(p75), n=len(kept_values))
 
     # Skills
     sk = skill_counts(analysis, ids)
@@ -170,10 +188,21 @@ def build_facts(stats: dict[str, Any], location: str) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
     n = stats["relevant_postings"]
 
-    def add(text: str, n_postings: int, evidence: list[str]) -> None:
+    def add(text: str, n_postings: int, evidence: list[str], cap: Confidence | None = None) -> None:
+        conf = confidence_for(n_postings)
+        if cap and CONFIDENCE_RANK[conf] > CONFIDENCE_RANK[cap]:
+            conf = cap
         facts.append({"id": f"F{len(facts) + 1}", "text": text, "n_postings": n_postings,
-                      "confidence": confidence_for(n_postings), "evidence_ids": evidence[:5]})
+                      "confidence": conf, "evidence_ids": evidence[:5]})
 
+    market = stats.get("market_size") or {}
+    totals = {t: k for t, k in (market.get("totals") or {}).items() if k}
+    if totals:
+        listed = "; ".join(f"'{t}': {k}" for t, k in sorted(totals.items(), key=lambda x: -x[1]))
+        where = "in the title" if market.get("title_only", True) else "in the title or description"
+        add(f"The jobs board lists these matches ({where}, last {market.get('max_days_old')} days, "
+            f"before de-duplication and relevance checks): {listed}.",
+            max(totals.values()), stats["relevant_ids_sample"])
     rec = stats["recency"]
     add(f"{n} relevant postings found for {location}; {rec['last_7_days']} posted in the last 7 days, "
         f"{rec['last_30_days']} in the last 30 days (median age {rec['median_age_days']} days).",
@@ -188,6 +217,13 @@ def build_facts(stats: dict[str, Any], location: str) -> list[dict[str, Any]]:
     if sal.get("n"):
         add(f"Disclosed annual pay ({sal['currency']}): median {sal['median']:,}, middle 50% "
             f"{sal['p25']:,} to {sal['p75']:,}.", sal["n"], sal["evidence_ids"])
+    est = sal.get("estimated") or {}
+    if est.get("n"):
+        # A model estimate is never "safe to share" evidence: capped at Medium.
+        add(f"ESTIMATED annual pay from the jobs board's salary model, for {est['n']} postings that do not "
+            f"disclose pay ({sal['currency']}): median {est['median']:,}, middle 50% {est['p25']:,} to "
+            f"{est['p75']:,}. These are estimates, not employer-published figures.",
+            est["n"], est["evidence_ids"], cap="Medium")
     for s in stats["skills"][:8]:
         add(f"'{s['skill']}' is requested in {s['postings']} of {n} postings ({s['share']:.0%}).",
             s["postings"], stats["skill_evidence"].get(s["skill"], []))

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from langgraph.types import Command
 
+from .config import quiet_http_logs
 from .graph import build_graph
 
 
@@ -77,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(levelname)s %(name)s: %(message)s")
+    quiet_http_logs()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     run(args.role, args.location, seniority=args.seniority, work_mode=args.work_mode, currency=args.currency,

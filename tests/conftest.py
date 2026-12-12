@@ -19,6 +19,7 @@ class FakeJobsClient:
     def __init__(self, per_title: int = 40, fail: bool = False):
         self.per_title = per_title
         self.fail = fail
+        self.hide_pay = False      # True: no posting discloses pay (only estimates exist)
         self.calls: list[dict] = []
 
     def search(self, title, location, country, max_days_old=30, limit=100, title_only=True):
@@ -35,9 +36,11 @@ class FakeJobsClient:
                 title=title if i % 10 else f"Senior {title}", company=f"Company {i}",
                 location=location, posted_at=now - timedelta(days=i % 40),
                 description=f"We need SQL, Python and postgres for this {title} role",
-                salary_min=(600_000 + i * 10_000) if disclosed else 500_000,
-                salary_max=(900_000 + i * 10_000) if disclosed else 700_000,
-                currency="INR", salary_disclosed=disclosed))
+                salary_min=(600_000 + i * 10_000) if disclosed else None,
+                salary_max=(900_000 + i * 10_000) if disclosed else None,
+                salary_estimated_min=None if disclosed else 500_000,
+                salary_estimated_max=None if disclosed else 700_000,
+                currency="INR", salary_disclosed=disclosed and not self.hide_pay))
         return out, len(out)
 
 

@@ -39,3 +39,11 @@ class Settings:
 
 
 settings = Settings()
+
+
+def quiet_http_logs() -> None:
+    """HTTP client logs print full request URLs, which include the Adzuna app_key. Keep them off."""
+    import logging
+
+    for name in ("httpx", "httpx2", "httpcore", "openai", "urllib3"):
+        logging.getLogger(name).setLevel(logging.WARNING)

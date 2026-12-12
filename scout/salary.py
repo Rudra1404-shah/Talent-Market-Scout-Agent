@@ -48,10 +48,22 @@ def annual_midpoint(p: Posting) -> tuple[float, SalaryPeriod, bool] | None:
     """
     if not p.salary_disclosed:
         return None
-    values = [v for v in (p.salary_min, p.salary_max) if v and v > 0]
+    return _annualise((p.salary_min, p.salary_max), p.currency, p.salary_period)
+
+
+def annual_estimate(p: Posting) -> tuple[float, SalaryPeriod, bool] | None:
+    """Annualised midpoint of the jobs board's salary estimate, for postings that do not disclose pay."""
+    if p.salary_disclosed:
+        return None
+    return _annualise((p.salary_estimated_min, p.salary_estimated_max), p.currency, "unknown")
+
+
+def _annualise(bounds: tuple[float | None, float | None], currency: str | None,
+               period: SalaryPeriod) -> tuple[float, SalaryPeriod, bool] | None:
+    values = [v for v in bounds if v and v > 0]
     if not values:
         return None
     mid = sum(values) / len(values)
-    inferred = p.salary_period == "unknown"
-    period = infer_period(mid, p.currency) if inferred else p.salary_period
-    return to_annual(mid, period), period, inferred
+    inferred = period == "unknown"
+    used = infer_period(mid, currency) if inferred else period
+    return to_annual(mid, used), used, inferred

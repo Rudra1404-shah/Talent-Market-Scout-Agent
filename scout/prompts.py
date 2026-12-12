@@ -25,9 +25,12 @@ city/whole region), and record each guess in `assumptions`."""
 PLAN = """You plan a job-postings search for a labour-market brief.
 
 Write:
-- title_variants: up to 5 job titles employers actually use for this role, most specific first
-  (common synonyms and abbreviations; include the seniority only if the user asked for it).
-- location: the place to search. Use "" to mean the whole country.
+- title_variants: 2-4 job titles that commonly appear in real job ads for this same role, the most common
+  title first (e.g. for "Data Analyst": "Data Analyst", "Business Data Analyst", "Analytics Analyst").
+  Use widely used synonyms only. Do NOT add level numerals ("I", "II"), invented titles, or a different
+  occupation. Include a seniority word only if the user asked for one.
+- location: the place to search. Use "" to mean the whole country. Make city names unambiguous by
+  adding the state or region (e.g. "Austin, Texas", not "Austin"; "Portland, Oregon").
 - country_code: lowercase ISO-2.
 - max_days_old: 30 by default.
 - target_postings: {target}.
@@ -45,7 +48,8 @@ Retry {attempt} of {max_attempts}. Previous plan:
 
 FETCH = """You gather job postings with the `search_jobs` tool.
 Call it once for each title variant in the search plan, all in parallel, passing the plan's location,
-country code, max_days_old and title_only. Split the plan's target_postings across the calls as `limit`.
+country code, max_days_old and title_only. Pass the plan's target_postings as `limit` on EVERY call
+(do not split it: results overlap and are de-duplicated afterwards, so splitting loses postings).
 Do not answer in text; only call the tool."""
 
 ANALYSE = """You read job postings for the role "{role}" in {location}.
@@ -63,9 +67,12 @@ BRIEF = """You write a short labour-market brief for a recruitment account manag
 
 You get numbered FACTS computed from real job postings. Rules:
 - Use ONLY numbers that appear in the facts. Never invent or recompute numbers.
-- Each insight must cite the fact ids it uses in `fact_ids` and quote the numbers.
+- Each insight must list the fact ids it uses in the `fact_ids` field and quote the numbers.
+  Do not write fact ids (like "F2") inside the insight text itself.
 - Write 3-6 insights: demand, employers, pay, skills. Be specific to this role and place.
 - If the data is thin (few postings or little pay disclosed), say so plainly.
+- Keep disclosed pay and ESTIMATED pay apart. Whenever you use an estimated figure, call it
+  "estimated" in the same sentence and never present it as what employers pay or publish.
 - recommended_title: the clearest title to advertise under, taken from the common titles provided.
 - lead_skills: up to 5 skills, chosen only from the skills in the facts, most requested first.
 - outlook: exactly one of:

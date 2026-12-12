@@ -67,3 +67,41 @@ def test_title_prefilter():
     assert title_matches("Senior Data Analyst - SQL", ["Data Analyst"])
     assert not title_matches("Data Engineer", ["Data Analyst"])
     assert title_matches("Software Engineer II", ["Software Engineer"])
+
+
+def test_adzuna_predicted_salary_kept_as_estimate_only():
+    from scout.sources.adzuna import AdzunaClient
+    base = {"id": 1, "title": "Data Analyst", "redirect_url": "u", "salary_min": 900000, "salary_max": 1100000}
+    est = AdzunaClient._to_posting({**base, "salary_is_predicted": "1"}, "in")
+    assert not est.salary_disclosed and est.salary_min is None
+    assert (est.salary_estimated_min, est.salary_estimated_max) == (900000, 1100000)
+    real = AdzunaClient._to_posting({**base, "salary_is_predicted": "0"}, "in")
+    assert real.salary_disclosed and real.salary_min == 900000 and real.salary_estimated_min is None
+
+
+def test_estimated_pay_is_summarised_separately():
+    postings = [_p(i, salary_min=90_000, salary_max=110_000, salary_disclosed=True) for i in range(2)]
+    postings += [_p(10 + i, salary_estimated_min=70_000 + i * 1000, salary_estimated_max=80_000 + i * 1000)
+                 for i in range(20)]
+    sal = compute_stats(postings, {}, "USD")["salary"]
+    assert sal["disclosed"] == 2 and sal["disclosure_share"] == round(2 / 22, 3)
+    assert sal["estimated"]["n"] == 20 and sal["estimated"]["median"] < sal["median"]
+
+
+def test_salary_band_prefers_disclosed_then_estimated():
+    from scout.nodes import salary_band
+    est = {"count": 40, "n": 40, "p25": 1, "median": 2, "p75": 3}
+    band, note = salary_band({"currency": "USD", "n": 12, "p25": 10, "median": 20, "p75": 30, "estimated": est})
+    assert band.basis == "disclosed" and band.median == 20 and note is None
+    band, note = salary_band({"currency": "USD", "n": 2, "estimated": est})
+    assert band.basis == "estimated" and band.confidence == "Medium" and "ESTIMATED" in band.note and note
+    band, note = salary_band({"currency": "USD", "n": 0, "estimated": {"count": 1, "n": 1}})
+    assert band is None and "no salary band" in note
+
+
+def test_estimate_facts_capped_at_medium():
+    from scout.stats import build_facts
+    postings = [_p(i, salary_estimated_min=70_000, salary_estimated_max=80_000 + i) for i in range(50)]
+    facts = build_facts(compute_stats(postings, {}, "USD"), "Austin")
+    est = [f for f in facts if f["text"].startswith("ESTIMATED")]
+    assert est and est[0]["confidence"] == "Medium" and est[0]["n_postings"] == 50

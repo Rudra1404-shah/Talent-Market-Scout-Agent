@@ -32,6 +32,10 @@ class Posting(BaseModel):
     # True only when the employer published the pay. Adzuna estimates salaries for
     # many postings (salary_is_predicted=1); those count as NOT disclosed.
     salary_disclosed: bool = False
+    # The jobs board's own model estimate for postings that do not disclose pay. Kept
+    # apart from salary_min/max so estimated pay is never reported as disclosed pay.
+    salary_estimated_min: float | None = None
+    salary_estimated_max: float | None = None
 
 
 # --------------------------------------------------------------------------- LLM outputs
@@ -92,12 +96,16 @@ class Insight(BaseModel):
 
 
 class SalaryBand(BaseModel):
+    basis: Literal["disclosed", "estimated"] = Field(
+        description="'disclosed' = pay published by employers; 'estimated' = the jobs board's salary model")
     currency: str
     period: Literal["annual"] = "annual"
     low: float = Field(description="25th percentile")
     median: float
     high: float = Field(description="75th percentile")
     n_postings: int
+    confidence: Confidence
+    note: str = ""
 
 
 class Recommendations(BaseModel):

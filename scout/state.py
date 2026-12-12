@@ -26,6 +26,7 @@ class ScoutState(TypedDict, total=False):
     postings: dict[str, dict[str, Any]]  # deduplicated postings keyed by id
     postings_fetched: int                # raw count before dedupe, across all attempts
     relevant_count: int                  # postings passing the relevance filter
+    search_totals: dict[str, int]        # Adzuna's own match count per searched title (latest attempt)
     broaden_retries: int                 # 0..2
 
     # --- analysis and output -----------------------------------------------------

@@ -62,12 +62,16 @@
     <p class="big">{{ rec.job_title }}</p>
   </div>
   <div class="card">
-    <p class="eyebrow">Salary band (annual)</p>
     {% if rec.salary_band %}
       {% set b = rec.salary_band %}
+      <p class="eyebrow">{% if b.basis == "estimated" %}Estimated salary band{% else %}Salary band{% endif %} (annual)</p>
       <p class="big">{{ b.currency }} {{ "{:,.0f}".format(b.low) }} – {{ "{:,.0f}".format(b.high) }}</p>
-      <p class="muted small">Median {{ "{:,.0f}".format(b.median) }} · middle 50% of {{ b.n_postings }} postings that disclose pay</p>
+      <p class="muted small">Median {{ "{:,.0f}".format(b.median) }} · middle 50% of {{ b.n_postings }}
+        {% if b.basis == "estimated" %}postings with a jobs-board estimate{% else %}postings that disclose pay{% endif %}
+        · <span class="badge conf-{{ b.confidence | lower }}">{{ b.confidence }}</span></p>
+      {% if b.basis == "estimated" %}<p class="estimate-note small">{{ b.note }}</p>{% endif %}
     {% else %}
+      <p class="eyebrow">Salary band (annual)</p>
       <p class="muted">Too few postings disclose pay to recommend a band.</p>
     {% endif %}
   </div>

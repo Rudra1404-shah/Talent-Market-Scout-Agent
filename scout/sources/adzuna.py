@@ -102,8 +102,10 @@ class AdzunaClient:
 
     @staticmethod
     def _to_posting(r: dict, country: str) -> Posting:
-        smin, smax = r.get("salary_min"), r.get("salary_max")
+        smin = float(r["salary_min"]) if r.get("salary_min") else None
+        smax = float(r["salary_max"]) if r.get("salary_max") else None
         predicted = str(r.get("salary_is_predicted", "0")) == "1"
+        disclosed = bool((smin or smax) and not predicted)
         created = r.get("created")
         try:
             posted_at = datetime.fromisoformat(created.replace("Z", "+00:00")) if created else None
@@ -118,11 +120,13 @@ class AdzunaClient:
             location=(r.get("location") or {}).get("display_name"),
             posted_at=posted_at,
             description=_clean(r.get("description") or ""),
-            salary_min=float(smin) if smin else None,
-            salary_max=float(smax) if smax else None,
+            salary_min=smin if disclosed else None,
+            salary_max=smax if disclosed else None,
             currency=ADZUNA_COUNTRIES.get(country),
             salary_period="unknown",
-            salary_disclosed=bool((smin or smax) and not predicted),
+            salary_disclosed=disclosed,
+            salary_estimated_min=smin if predicted else None,
+            salary_estimated_max=smax if predicted else None,
         )
 
 

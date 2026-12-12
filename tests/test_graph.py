@@ -68,3 +68,11 @@ def test_model_skipping_tool_call_falls_back(fake_llm, jobs):
     result = build_graph().invoke({"raw_request": {"role": "Data Analyst", "location": "Bangalore"}}, _cfg())
     assert result["relevant_count"] > 0
     assert jobs.calls
+
+
+def test_thin_disclosure_uses_labelled_estimated_band(fake_llm, jobs):
+    jobs.hide_pay = True
+    result = build_graph().invoke({"raw_request": {"role": "Data Analyst", "location": "Bangalore"}}, _cfg())
+    band = MarketBrief.model_validate(result["brief"]).recommendations.salary_band
+    assert band.basis == "estimated" and band.confidence == "Medium"
+    assert "Estimated salary band" in result["brief_markdown"]

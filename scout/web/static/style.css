@@ -98,6 +98,7 @@ h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; }
 .outlook-warn { background: var(--warn-bg); border-color: #f5dcae; } .outlook-warn .outlook-rating { color: var(--warn); }
 .outlook-bad  { background: var(--bad-bg);  border-color: #f5c2c2; } .outlook-bad  .outlook-rating { color: var(--bad); }
 .big { font-size: 1.25rem; font-weight: 700; margin: 0 0 .2rem; }
+.estimate-note { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: .45rem .6rem; margin: .5rem 0 0; }
 
 table.insights { width: 100%; border-collapse: collapse; }
 .insights th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);

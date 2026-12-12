@@ -19,12 +19,13 @@ from .schemas import (BatchAnalysis, BriefDraft, ClarificationQA, ClarityAssessm
                       HiringRequest, Insight, MarketBrief, Posting, Recommendations, RunNotes,
                       SalaryBand, SearchPlan)
 from .state import ScoutState
-from .stats import build_facts, canonical_skill, compute_stats, confidence_for
+from .stats import CONFIDENCE_RANK, MEDIUM_MIN, build_facts, canonical_skill, compute_stats, confidence_for
 from .tools import TOOLS
 
 log = logging.getLogger(__name__)
 
 MIN_POSTINGS_FOR_BAND = 5
+_FACT_REF = re.compile(r"\s*\((?:fact[_ ]?ids?:?\s*)?F\d+(?:\s*,\s*F\d+)*\)", re.IGNORECASE)
 
 
 # =============================================================================== intake
@@ -131,7 +132,7 @@ def fetch(state: ScoutState) -> dict[str, Any]:
 
 def _default_tool_calls(plan: dict[str, Any]) -> list[dict[str, Any]]:
     titles = plan["title_variants"]
-    per_call = max(20, plan["target_postings"] // len(titles))
+    per_call = plan["target_postings"]     # full target per title; dedupe handles the overlap
     return [{"name": "search_jobs", "id": f"fallback_{i}", "type": "tool_call",
              "args": {"title": t, "location": plan["location"], "country_code": plan["country_code"],
                       "max_days_old": plan["max_days_old"], "limit": per_call,
@@ -174,8 +175,11 @@ def collect(state: ScoutState) -> dict[str, Any]:
     seen = {_dedupe_key(Posting.model_validate(p)) for p in postings.values()}
     fetched, dropped_title, dupes = 0, 0, 0
     warnings: list[str] = []
+    totals = dict(state.get("search_totals") or {})
     for tm in new_results:
         artifact = tm.artifact or {}
+        if artifact.get("query") and not artifact.get("error"):
+            totals[artifact["query"]] = int(artifact.get("total") or 0)
         if artifact.get("error"):
             warnings.append(f"Search for '{artifact.get('query')}' failed: {artifact['error']}")
         for raw in artifact.get("postings", []):
@@ -196,6 +200,7 @@ def collect(state: ScoutState) -> dict[str, Any]:
         "postings": postings,
         "postings_fetched": state.get("postings_fetched", 0) + fetched,
         "relevant_count": len(postings),
+        "search_totals": totals,
         "warnings": warnings,
     }
 
@@ -257,6 +262,10 @@ def compute(state: ScoutState) -> dict[str, Any]:
     postings = [Posting.model_validate(p) for p in state.get("postings", {}).values()]
     currency = ADZUNA_COUNTRIES.get(state["request"]["country_code"].lower())
     stats = compute_stats(postings, state.get("analysis", {}), currency)
+    plan = state.get("search_plan") or {}
+    stats["market_size"] = {"totals": state.get("search_totals") or {},
+                            "max_days_old": plan.get("max_days_old"),
+                            "title_only": plan.get("title_only", True)}
     update: dict[str, Any] = {"stats": stats}
     notes = []
     inferred = stats["salary"]["periods_inferred"]
@@ -298,21 +307,19 @@ def write_brief(state: ScoutState) -> dict[str, Any]:
         cited = [facts_by_id[i] for i in d.fact_ids if i in facts_by_id]
         if not cited:
             continue   # an insight that cites nothing real is dropped
-        n = min(f["n_postings"] for f in cited)
+        text = _FACT_REF.sub("", d.text).strip()      # belt and braces: strip any "(fact_ids: F2)"
+        weakest = min(cited, key=lambda f: (CONFIDENCE_RANK[f["confidence"]], f["n_postings"]))
         evidence = list(dict.fromkeys(e for f in cited for e in f["evidence_ids"]))[:5]
-        insights.append(Insight(text=d.text, confidence=confidence_for(n), n_postings=n, evidence_ids=evidence))
+        insights.append(Insight(text=text, confidence=weakest["confidence"],
+                                n_postings=min(f["n_postings"] for f in cited), evidence_ids=evidence))
 
     known_skills = {s["skill"].lower(): s["skill"] for s in stats["skills"]}
     lead = [known_skills[s.lower()] for s in (canonical_skill(x) or x for x in draft.lead_skills)
             if s.lower() in known_skills][:5] or [s["skill"] for s in stats["skills"][:5]]
 
-    sal = stats["salary"]
-    band = None
-    if sal.get("n", 0) >= MIN_POSTINGS_FOR_BAND:
-        band = SalaryBand(currency=sal["currency"] or "unknown", low=sal["p25"], median=sal["median"],
-                          high=sal["p75"], n_postings=sal["n"])
-    else:
-        warnings.append(f"Only {sal.get('n', 0)} postings disclose pay; no salary band recommended.")
+    band, band_note = salary_band(stats["salary"])
+    if band_note:
+        warnings.append(band_note)
     if stats["relevant_postings"] < settings.min_postings:
         warnings.append(f"Brief is based on only {stats['relevant_postings']} relevant postings "
                         f"(target {settings.min_postings}); treat findings as directional.")
@@ -333,6 +340,29 @@ def write_brief(state: ScoutState) -> dict[str, Any]:
         ),
     )
     return {"brief": brief.model_dump(mode="json"), "brief_markdown": to_markdown(brief)}
+
+
+def salary_band(sal: dict[str, Any]) -> tuple[SalaryBand | None, str | None]:
+    """Recommend a band from disclosed pay when enough postings publish it; otherwise from the
+    jobs board's estimates, labelled as such and capped at Medium confidence."""
+    currency = sal.get("currency") or "unknown"
+    disclosed_n = sal.get("n", 0)
+    if disclosed_n >= MIN_POSTINGS_FOR_BAND:
+        return SalaryBand(basis="disclosed", currency=currency, low=sal["p25"], median=sal["median"],
+                          high=sal["p75"], n_postings=disclosed_n, confidence=confidence_for(disclosed_n),
+                          note="Middle 50% of pay published by employers."), None
+    est = sal.get("estimated") or {}
+    if est.get("n", 0) >= MIN_POSTINGS_FOR_BAND:
+        conf = "Medium" if est["n"] >= MEDIUM_MIN else "Low"
+        return SalaryBand(basis="estimated", currency=currency, low=est["p25"], median=est["median"],
+                          high=est["p75"], n_postings=est["n"], confidence=conf,
+                          note=f"ESTIMATED: only {disclosed_n} posting(s) publish pay, so this band uses the "
+                               "jobs board's salary estimates (Adzuna model) for postings that do not. "
+                               "Validate before quoting to a client."), (
+            f"Only {disclosed_n} postings disclose pay; the salary band is based on Adzuna's estimates "
+            f"for {est['n']} postings and is marked as estimated.")
+    return None, (f"Only {disclosed_n} postings disclose pay and {est.get('n', 0)} have estimates; "
+                  "no salary band recommended.")
 
 
 def _fallback_draft(req: dict[str, Any], stats: dict[str, Any], facts: list[dict[str, Any]]) -> BriefDraft:
