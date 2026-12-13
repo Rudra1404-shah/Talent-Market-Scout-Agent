@@ -10,12 +10,28 @@
     {
       "questions": [
         "Which kind of engineer: software, civil, mechanical or electrical?",
-        "Do you mean the whole Texas state or a specific city in Texas?"
+        "Do you mean the whole state of Texas or a specific city in Texas?"
       ],
       "answers": {
         "Which kind of engineer: software, civil, mechanical or electrical?": "Software engineer",
-        "Do you mean the whole Texas state or a specific city in Texas?": "Austin"
+        "Do you mean the whole state of Texas or a specific city in Texas?": "Austin"
       }
+    },
+    {
+      "search_plan": {
+        "title_variants": [
+          "Software Engineer",
+          "Software Developer",
+          "Application Developer",
+          "Programmer"
+        ],
+        "location": "Austin, Texas",
+        "country_code": "us",
+        "max_days_old": 30,
+        "target_postings": 150,
+        "title_only": true
+      },
+      "reply": "approved"
     }
   ]
 }

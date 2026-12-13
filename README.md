@@ -178,7 +178,7 @@ samples/           two real runs
 - **Short descriptions:** Adzuna returns only the first ~500 characters of each description, so skill
   counts understate what employers ask for (e.g. SQL appears in 7% of Bangalore Data Analyst postings).
   Skill findings are usually Low confidence for this reason.
-- **Pay in India:** few Indian postings publish pay (6 of 75 in the sample), and Adzuna provides no
+- **Pay in India:** few Indian postings publish pay (5 of 71 in the sample), and Adzuna provides no
   salary estimates for India, so Indian salary bands rest on few postings.
 - **One source:** results reflect Adzuna's coverage only. Deduplication is within Adzuna.
 - **Outlook is a judgement:** without candidate-supply data, the outlook is inferred from demand-side

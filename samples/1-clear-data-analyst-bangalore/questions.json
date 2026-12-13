@@ -6,5 +6,21 @@
     "work_mode": null,
     "currency": null
   },
-  "rounds": []
+  "rounds": [
+    {
+      "search_plan": {
+        "title_variants": [
+          "Data Analyst",
+          "Business Data Analyst",
+          "Analytics Analyst"
+        ],
+        "location": "Bangalore, Karnataka",
+        "country_code": "in",
+        "max_days_old": 30,
+        "target_postings": 150,
+        "title_only": true
+      },
+      "reply": "approved"
+    }
+  ]
 }

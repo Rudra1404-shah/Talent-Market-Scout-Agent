@@ -1,67 +1,67 @@
 {
   "role": "Software Engineer",
   "location": "Austin",
-  "generated_at": "2026-12-12T09:23:39.249506Z",
-  "summary": "Austin's market for Software Engineers is highly active, with over 200 postings in the last month and a large number of employers hiring. Pay is strong for disclosed roles, and demand is spread across a range of employers, including major tech firms. Skills in software development, AI, and architecture are most sought after, but the market is competitive due to the volume of postings and employers involved.",
+  "generated_at": "2026-12-13T13:38:32.622627Z",
+  "summary": "Austin's Software Engineer job market is active, with over 200 postings in the last month and a wide range of employers hiring. Pay is strong where disclosed, and demand is spread across several major tech companies, though only a minority of postings specify required skills. Candidates with in-demand programming languages and cloud experience are likely to stand out.",
   "insights": [
     {
-      "text": "There were 206 relevant Software Engineer postings in Austin in the last 30 days, with 114 posted in just the past week, indicating high and recent demand.",
+      "text": "There were 207 relevant Software Engineer postings in Austin in the last 30 days, with 102 posted in just the past week, indicating high and recent demand.",
       "confidence": "High",
-      "n_postings": 206,
+      "n_postings": 207,
       "evidence_ids": [
         "adzuna:5970074488",
-        "adzuna:5965337364",
+        "adzuna:5971855095",
         "adzuna:5994979524",
         "adzuna:5993393742",
         "adzuna:5971861891"
       ]
     },
     {
-      "text": "112 distinct employers are hiring for Software Engineer roles, with Oracle, Elastic, IBM, and Amazon among the most active.",
+      "text": "109 distinct employers are hiring for Software Engineer roles, with Oracle, Elastic, Amazon, and IBM among the most active.",
       "confidence": "High",
-      "n_postings": 206,
+      "n_postings": 207,
       "evidence_ids": [
         "adzuna:5970074488",
-        "adzuna:5965337364",
+        "adzuna:5971855095",
         "adzuna:5994979524",
         "adzuna:5993393742",
         "adzuna:5971861891"
       ]
     },
     {
-      "text": "Only 21% of postings disclose pay, but for those that do, the median annual salary is $163,750, with the middle 50% ranging from $128,425 to $169,050.",
+      "text": "Only 21% of postings disclose pay; for those that do, the median annual salary is $169,050, with the middle 50% ranging from $128,600 to $172,425.",
       "confidence": "High",
-      "n_postings": 42,
+      "n_postings": 43,
       "evidence_ids": [
-        "adzuna:5965337364",
         "adzuna:5981197101",
+        "adzuna:6001338468",
         "adzuna:5997432173",
-        "adzuna:5995890529",
+        "adzuna:6001012042",
         "adzuna:5971557628"
       ]
     },
     {
-      "text": "For postings without disclosed pay, the estimated median annual salary is $147,701, with an estimated middle 50% range of $118,948 to $172,492; these are not employer-published figures.",
+      "text": "For postings without disclosed pay, the estimated median annual salary is $147,701 (middle 50%: $121,431 to $177,362), but these are not employer-published figures.",
       "confidence": "Medium",
       "n_postings": 163,
       "evidence_ids": [
         "adzuna:5970074488",
+        "adzuna:5971855095",
         "adzuna:5994979524",
         "adzuna:5993393742",
-        "adzuna:5971861891",
-        "adzuna:5971861775"
+        "adzuna:5971861891"
       ]
     },
     {
-      "text": "The most requested skills are Software Development (15% of postings), AI (6%), and Software Architecture (4%), with Java, Testing, Cloud Infrastructure, C++, and Automation each appearing in 3-4% of postings.",
+      "text": "The most requested skills are 'Software Development' (5%), 'Java' (3%), 'C++' (3%), 'TypeScript' (3%), and 'Cloud' (3%), showing a broad but not highly specialized skill demand.",
       "confidence": "Low",
       "n_postings": 6,
       "evidence_ids": [
-        "adzuna:5965337364",
-        "adzuna:5981197101",
-        "adzuna:5998116855",
-        "adzuna:5998727977",
-        "adzuna:6000390895"
+        "adzuna:5989792810",
+        "adzuna:5989792211",
+        "adzuna:5998111919",
+        "adzuna:5989036678",
+        "adzuna:5990606140"
       ]
     }
   ],
@@ -71,24 +71,24 @@
       "basis": "disclosed",
       "currency": "USD",
       "period": "annual",
-      "low": 128425.0,
-      "median": 163750.0,
-      "high": 169050.0,
-      "n_postings": 42,
+      "low": 128600.0,
+      "median": 169050.0,
+      "high": 172425.0,
+      "n_postings": 43,
       "confidence": "High",
       "note": "Middle 50% of pay published by employers."
     },
     "lead_skills": [
       "Software Development",
-      "AI",
-      "Software Architecture",
       "Java",
-      "Testing"
+      "C++",
+      "TypeScript",
+      "Cloud"
     ]
   },
   "hiring_outlook": {
     "rating": "Competitive",
-    "reason": "High number of postings, many distinct employers, and recent activity signal strong demand and competition for talent."
+    "reason": "High number of postings and employers, recent activity, but only a small share of postings specify skills, suggesting broad competition for talent."
   },
   "run_notes": {
     "clarifications": [
@@ -97,20 +97,20 @@
         "answer": "Software engineer"
       },
       {
-        "question": "Do you mean the whole Texas state or a specific city in Texas?",
+        "question": "Do you mean the whole state of Texas or a specific city in Texas?",
         "answer": "Austin"
       }
     ],
-    "postings_fetched": 236,
-    "postings_analysed": 206,
+    "postings_fetched": 242,
+    "postings_analysed": 207,
     "broaden_retries": 0,
     "sources": [
       "adzuna"
     ],
     "assumptions": [
-      "Texas means the city of Austin, Texas, US",
-      "Salary period was not stated, so it was inferred from the amount (annual: 43); hourly x 2080, monthly x 12.",
-      "9 of 215 title-matched postings were judged not relevant to the role by the model and excluded (most common: Regional Development Applications Engineer - eBeam; HCM Technical Programmer/Analyst; Senior Statistical Programmer FSP; AV Control System Programmer; Lead Scientist, Applications Development (Burnet, TX))."
+      "Texas means the city Austin, not the whole state",
+      "Salary period was not stated, so it was inferred from the amount (annual: 44); hourly x 2080, monthly x 12.",
+      "8 of 215 title-matched postings were judged not relevant to the role by the model and excluded (most common: Programmer; Senior Statistical Programmer FSP; AV Control System Programmer; Lead Scientist, Applications Development (Burnet, TX); Regional Development Applications Engineer - eBeam)."
     ],
     "warnings": []
   }
