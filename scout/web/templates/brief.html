@@ -17,6 +17,35 @@
   </div>
 </section>
 
+<section class="kpis" aria-label="Key numbers">
+  {% set share = (stats.salary.disclosure_share if stats.salary else 0) %}
+  <div class="kpi">
+    <span class="kpi-label">Relevant postings</span>
+    <span class="kpi-value">{{ notes.postings_analysed }}</span>
+    <span class="kpi-sub">{% if stats.recency %}{{ stats.recency.last_7_days }} in the last 7 days{% else %}{{ notes.postings_fetched }} fetched{% endif %}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Employers hiring</span>
+    <span class="kpi-value">{{ stats.distinct_employers or 0 }}</span>
+    <span class="kpi-sub">{% if stats.top_employers %}Most active: {{ stats.top_employers[0].name }} ({{ stats.top_employers[0].postings }}){% else %}&nbsp;{% endif %}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Median annual pay{% if rec.salary_band and rec.salary_band.basis == "estimated" %} · estimated{% endif %}</span>
+    {% if rec.salary_band %}{% set b = rec.salary_band %}
+    <span class="kpi-value"><span class="kpi-unit">{{ b.currency }}</span>{{ "{:,.0f}".format(b.median) }}</span>
+    <span class="kpi-sub">Middle 50%: {{ "{:,.0f}".format(b.low) }} – {{ "{:,.0f}".format(b.high) }}</span>
+    {% else %}
+    <span class="kpi-value kpi-na">n/a</span>
+    <span class="kpi-sub">Too few postings disclose pay</span>
+    {% endif %}
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Disclose pay</span>
+    <span class="kpi-value">{{ (share * 100) | round(0) | int }}<span class="kpi-unit kpi-unit-after">%</span></span>
+    <span class="kpi-meter" role="img" aria-label="{{ (share * 100) | round(0) | int }}% of postings disclose pay"><span style="width: {{ (share * 100) | round(0) }}%"></span></span>
+  </div>
+</section>
+
 <section class="grid-outlook">
   <div class="card outlook outlook-{{ outlook_class }}">
     <p class="eyebrow">Hiring outlook</p>
@@ -31,15 +60,15 @@
 
 <section class="card">
   <h2 class="section-title">Insights</h2>
-  <table class="insights">
+  <div class="table-wrap"><table class="insights">
     <thead><tr><th>Finding</th><th>Confidence</th><th>Postings</th><th>Evidence</th></tr></thead>
     <tbody>
     {% for i in brief.insights %}
       <tr>
-        <td>{{ i.text }}</td>
-        <td><span class="badge conf-{{ i.confidence | lower }}">{{ i.confidence }}</span></td>
-        <td class="num">{{ i.n_postings }}</td>
-        <td class="evidence">
+        <td class="finding">{{ i.text }}</td>
+        <td data-label="Confidence"><span class="badge conf-{{ i.confidence | lower }}">{{ i.confidence }}</span></td>
+        <td class="num" data-label="Postings">{{ i.n_postings }}</td>
+        <td class="evidence" data-label="Evidence">
           {% for pid in i.evidence_ids %}
             {% set e = evidence.get(pid) %}
             {% if e and e.url %}
@@ -51,7 +80,7 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p class="muted small">Confidence: High = 30+ postings, Medium = 10–29, Low = under 10.
     Evidence links open sample postings behind each finding.</p>
 </section>
@@ -85,15 +114,17 @@
   <div class="card">
     <h2 class="section-title">Most requested skills</h2>
     {% if stats.skills %}
+    {% set top_share = stats.skills[0].share or 1 %}
     <ul class="bars">
       {% for s in stats.skills[:10] %}
       <li>
-        <span class="bar-label">{{ s.skill }}</span>
-        <span class="bar"><span style="width: {{ (s.share * 100) | round(0) }}%"></span></span>
+        <span class="bar-label" title="{{ s.skill }}">{{ s.skill }}</span>
+        <span class="bar"><span style="width: {{ (s.share / top_share * 100) | round(0) }}%"></span></span>
         <span class="bar-value">{{ s.postings }} · {{ (s.share * 100) | round(0) | int }}%</span>
       </li>
       {% endfor %}
     </ul>
+    <p class="muted small">Bars are relative to the top skill; figures are postings · share of all postings.</p>
     {% else %}<p class="muted">No skills extracted.</p>{% endif %}
   </div>
   <div class="card">

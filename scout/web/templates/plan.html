@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Approve the search plan · Talent Market Scout{% endblock %}
+{% block content %}
+{% set p = pause.plan %}
+<section class="card narrow">
+  <span class="badge status-paused">Paused for your approval</span>
+  <h1 class="h2">Check the search plan</h1>
+  <p class="muted">Nothing has been searched yet. {{ pause.rationale }}</p>
+  {% if pause.note %}<div class="alert {% if 'not applied' in pause.note %}alert-error{% else %}alert-info{% endif %}">{{ pause.note }}</div>{% endif %}
+
+  <form class="form" method="post" action="/runs/{{ run.id }}/plan">
+    <label>Job titles to search <span class="muted small">(comma-separated, up to 5)</span>
+      <input name="title_variants" value="{{ p.title_variants | join(', ') }}" required>
+    </label>
+    <div class="grid-2">
+      <label>Location <span class="muted small">(empty = whole country)</span>
+        <input name="location" value="{{ p.location }}">
+      </label>
+      <label>Country code
+        <input name="country_code" value="{{ p.country_code }}" maxlength="2" required>
+      </label>
+      <label>Posted in the last (days)
+        <input name="max_days_old" type="number" min="1" max="120" value="{{ p.max_days_old }}" required>
+      </label>
+      <label>Target postings
+        <input name="target_postings" type="number" min="10" max="500" value="{{ p.target_postings }}" required>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" name="title_only" {% if p.title_only %}checked{% endif %}>
+      Match job titles only <span class="muted small">(untick to also search descriptions: broader, noisier)</span>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Approve and start the search</button>
+      <span class="muted small">If you change anything, the plan is updated and shown again for approval.</span>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="hero">
+  <p class="eyebrow">Talent market brief · live job postings</p>
   <h1>How hard will this role be to hire?</h1>
   <p class="muted">Enter a role and a location. The agent asks if anything is unclear, gathers live job postings,
     and writes a market brief: demand, pay, skills and hiring outlook.</p>
@@ -36,13 +37,29 @@
   </details>
   <div class="form-actions">
     <button class="btn btn-primary" type="submit">Scout the market</button>
-    <span class="muted small">Try “Data Analyst, Bangalore” (clear) or “Engineer, Texas” (the agent will ask).</span>
+    <span class="muted small">Try:</span>
+    <button class="chip chip-btn" type="button" data-role="Data Analyst" data-location="Bangalore">Data Analyst, Bangalore</button>
+    <button class="chip chip-btn" type="button" data-role="Engineer" data-location="Texas"
+            title="Ambiguous on purpose: the agent will pause and ask">Engineer, Texas <span class="muted">· asks first</span></button>
   </div>
 </form>
 
+<section class="how" aria-label="How it works">
+  <ol class="how-steps">
+    <li><span class="how-n">1</span><strong>Clarify</strong>
+      <span class="muted small">If the request is ambiguous, the agent pauses and asks you up to 3 questions.</span></li>
+    <li><span class="how-n">2</span><strong>Search</strong>
+      <span class="muted small">Live Adzuna postings, deduplicated; the search is broadened at most twice if too few.</span></li>
+    <li><span class="how-n">3</span><strong>Analyse</strong>
+      <span class="muted small">The LLM judges relevance and skills in parallel batches; every number is computed in code.</span></li>
+    <li><span class="how-n">4</span><strong>Brief</strong>
+      <span class="muted small">Confidence-tagged insights, each linked to the postings behind it.</span></li>
+  </ol>
+</section>
+
 {% if recent %}
 <section>
-  <h2 class="section-title">Recent runs</h2>
+  <h2 class="section-title">Your recent briefs <a class="small" href="/history">See all</a></h2>
   <ul class="run-list">
     {% for r in recent %}
     <li>
@@ -53,4 +70,10 @@
   </ul>
 </section>
 {% endif %}
+<script>
+  document.querySelectorAll(".chip-btn").forEach(b => b.addEventListener("click", () => {
+    const f = b.closest("form");
+    f.role.value = b.dataset.role; f.location.value = b.dataset.location; f.role.focus();
+  }));
+</script>
 {% endblock %}

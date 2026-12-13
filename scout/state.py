@@ -27,6 +27,8 @@ class ScoutState(TypedDict, total=False):
 
     # --- search ------------------------------------------------------------------
     search_plan: dict[str, Any]          # SearchPlan: titles, location, date range, target
+    plan_approved: bool                  # output of the "Plan approved?" decision (user kept it unchanged)
+    plan_note: str                       # message shown at the next approval pause (edit applied / rejected)
     messages: Annotated[list[AnyMessage], add_messages]   # tool-calling conversation for the fetch step
     postings: dict[str, dict[str, Any]]  # deduplicated postings keyed by id
     postings_fetched: int                # raw count before dedupe, across all attempts

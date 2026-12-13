@@ -18,7 +18,7 @@ from pathlib import Path
 
 from langgraph.types import Command
 
-from .config import quiet_http_logs
+from .config import quiet_http_logs, settings
 from .graph import build_graph
 
 
@@ -26,14 +26,20 @@ def run(role: str, location: str, *, seniority: str | None = None, work_mode: st
         currency: str | None = None, answers: list[str] | None = None, out_dir: Path = Path("runs"),
         interactive: bool = True) -> Path:
     graph = build_graph()
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    config = {"configurable": {"thread_id": str(uuid.uuid4())}, "max_concurrency": settings.max_concurrency}
     raw = {"role": role, "location": location, "seniority": seniority, "work_mode": work_mode, "currency": currency}
     queued = list(answers or [])
     asked: list[dict] = []
 
     result = graph.invoke({"raw_request": raw}, config)
-    while "__interrupt__" in result:                      # the graph paused at `clarify`
-        questions = result["__interrupt__"][0].value["questions"]
+    while "__interrupt__" in result:                      # paused at `clarify` or `approve_plan`
+        pause = result["__interrupt__"][0].value
+        if pause.get("kind") == "approve_plan":
+            reply = _review_plan(pause, interactive)
+            asked.append({"search_plan": pause["plan"], "reply": reply or "approved"})
+            result = graph.invoke(Command(resume=reply or pause["plan"]), config)
+            continue
+        questions = pause["questions"]
         reply: dict[str, str] = {}
         print("\nThe agent needs a little more detail:")
         for q in questions:
@@ -57,6 +63,22 @@ def run(role: str, location: str, *, seniority: str | None = None, work_mode: st
     print("\n" + result["brief_markdown"])
     print(f"Saved to {out}")
     return out
+
+
+def _review_plan(pause: dict, interactive: bool) -> dict | None:
+    """Show the search plan. Enter approves it (returns None); 'e' edits fields, Enter keeps each one."""
+    plan = pause["plan"]
+    print("\nSearch plan" + (f" ({pause['note']})" if pause.get("note") else "") + ":")
+    for k, v in plan.items():
+        print(f"  {k:16} {', '.join(v) if isinstance(v, list) else v}")
+    if not interactive or input("Approve and start the search? [Enter = yes, e = edit] ").strip().lower() != "e":
+        return None
+    edits = {}
+    for k, v in plan.items():
+        shown = ", ".join(v) if isinstance(v, list) else v
+        typed = input(f"  {k} [{shown}]: ").strip()
+        edits[k] = typed if typed else v
+    return edits
 
 
 def _slug(text: str) -> str:

@@ -12,8 +12,6 @@ from .schemas import Posting, SalaryPeriod
 HOURS_PER_YEAR = 2080   # 40 h x 52 weeks
 MONTHS_PER_YEAR = 12
 
-# (largest plausible hourly value, largest plausible monthly value) per currency.
-# Anything above the monthly ceiling is treated as annual.
 _PERIOD_CEILINGS: dict[str, tuple[float, float]] = {
     "USD": (200, 15_000), "CAD": (250, 18_000), "AUD": (250, 18_000), "NZD": (250, 18_000),
     "GBP": (150, 12_000), "EUR": (150, 12_000), "CHF": (200, 18_000), "SGD": (250, 20_000),

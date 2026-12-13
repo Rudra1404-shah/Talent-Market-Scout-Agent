@@ -225,3 +225,10 @@ __marimo__/
 # Talent Market Scout
 runs/
 *.pdf
+HANDOFF.md
+
+# demo recording output and its node deps
+demo/node_modules/
+demo/video/
+demo/*.webm
+demo/failure.png

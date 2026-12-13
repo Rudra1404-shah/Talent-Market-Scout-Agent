@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}My briefs · Talent Market Scout{% endblock %}
+{% block content %}
+<section class="brief-head">
+  <div>
+    <p class="eyebrow">History</p>
+    <h1>My briefs</h1>
+    <p class="muted small">Briefs requested from this browser. There are no accounts, so they are tied to this
+      browser: another device or cleared cookies starts a new history.</p>
+  </div>
+</section>
+
+{% if runs %}
+<div class="card">
+  <div class="table-wrap"><table class="insights history">
+    <thead><tr><th>Request</th><th>Asked</th><th>Outcome</th><th class="num">Postings</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      {% set out_class = {"Favourable": "done", "Competitive": "paused", "Hard to fill": "error"}.get(r.outlook, "") %}
+      <tr>
+        <td class="finding"><a href="/runs/{{ r.id }}">{{ r.request.role }} · {{ r.request.location }}</a>
+          {% if r.request.seniority or r.request.work_mode %}<span class="muted small">
+            · {{ [r.request.seniority, r.request.work_mode] | select | join(", ") }}</span>{% endif %}</td>
+        <td data-label="Asked" class="muted small">{{ r.created_at.strftime("%d %b %Y, %H:%M") }} UTC</td>
+        <td data-label="Outcome">
+          {% if r.status == "done" and r.outlook %}<span class="badge status-{{ out_class }}">{{ r.outlook }}</span>
+          {% else %}<span class="badge status-{{ r.status }}">{{ r.status }}</span>{% endif %}</td>
+        <td class="num" data-label="Postings">{{ r.postings if r.postings is not none else "–" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% else %}
+<div class="card narrow">
+  <p class="muted">No briefs yet from this browser.</p>
+  <a class="btn btn-primary" href="/">Scout a role</a>
+</div>
+{% endif %}
+{% endblock %}

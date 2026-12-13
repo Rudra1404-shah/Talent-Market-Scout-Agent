@@ -2,25 +2,24 @@
 {% block title %}Working… · Talent Market Scout{% endblock %}
 {% block head %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endblock %}
 {% block content %}
-<section class="card">
-  <div class="progress-head">
-    <span class="spinner" aria-hidden="true"></span>
-    <div>
-      <h1 class="h2">Scouting {{ run.request.role }} in {{ run.request.location }}</h1>
-      <p class="muted">This usually takes under a minute. The page updates by itself.</p>
-    </div>
-  </div>
-  <ol class="steps" id="steps">
-    {% for label in run.step_labels %}<li>{{ label }}</li>{% endfor %}
+<section class="card narrow">
+  <p class="eyebrow"><span class="badge status-running">Running</span></p>
+  <h1 class="h2">Scouting {{ run.request.role }} in {{ run.request.location }}</h1>
+  <p class="muted">Usually under a minute. This page updates by itself.</p>
+  <ol class="pipeline" id="stages" aria-live="polite">
+    {% for s in run.stages %}<li class="stage-{{ s.state }}">{{ s.label }}</li>{% endfor %}
   </ol>
 </section>
 <script>
   (function poll() {
     fetch("/api/runs/{{ run.id }}").then(r => r.json()).then(data => {
       if (data.status !== "running") { location.reload(); return; }
-      const ol = document.getElementById("steps");
+      const ol = document.getElementById("stages");
       ol.innerHTML = "";
-      data.steps.forEach(s => { const li = document.createElement("li"); li.textContent = s; ol.appendChild(li); });
+      data.stages.forEach(s => {
+        const li = document.createElement("li");
+        li.className = "stage-" + s.state; li.textContent = s.label; ol.appendChild(li);
+      });
       setTimeout(poll, 1500);
     }).catch(() => setTimeout(poll, 3000));
   })();

@@ -120,6 +120,52 @@ def plan_search(state: ScoutState) -> dict[str, Any]:
     return {"search_plan": plan.model_dump()}
 
 
+PLAN_FIELDS = ("title_variants", "location", "country_code", "max_days_old", "target_postings", "title_only")
+
+
+def approve_plan(state: ScoutState) -> dict[str, Any]:
+    """Human in the loop #2: pause before any fetching so the user can check the search plan.
+
+    The resume value is the plan's editable fields as the user left them. Unchanged = approved,
+    and the graph moves on to `fetch`. Changed = the edits are validated, applied, and the plan is
+    shown again, so the search only starts from a plan the user approved without changes.
+    Nothing before `interrupt` has side effects, so the re-run on resume is safe.
+    """
+    plan = state["search_plan"]
+    reply = interrupt({"kind": "approve_plan", "plan": {k: plan[k] for k in PLAN_FIELDS},
+                       "rationale": plan.get("rationale", ""), "request": state.get("request"),
+                       "note": state.get("plan_note", "")})
+    reply = reply if isinstance(reply, dict) else {}
+    edited = {k: _coerce_plan_field(k, reply[k]) for k in PLAN_FIELDS if k in reply}
+    changes = {k: v for k, v in edited.items() if v != plan[k]}
+    if not changes:
+        return {"plan_approved": True, "plan_note": ""}
+    try:   # the reply comes from a form: validate it like any LLM output before trusting it
+        new = SearchPlan.model_validate({**plan, **changes}).model_dump()
+    except ValueError as exc:
+        reason = exc.errors()[0]["msg"] if hasattr(exc, "errors") else str(exc)
+        return {"plan_approved": False, "plan_note": f"That edit was not applied ({reason}). Please check the values."}
+    summary = "; ".join(f"{k} {plan[k]!r} → {new[k]!r}" for k in changes)
+    return {"search_plan": new, "plan_approved": False,
+            "plan_note": "Your changes were applied. Approve the plan to start the search, or edit it again.",
+            "assumptions": [f"Search plan edited by the user: {summary}."]}
+
+
+def _coerce_plan_field(key: str, value: Any) -> Any:
+    """Form values arrive as text: turn them into the plan's types so 'unchanged' compares equal."""
+    if key == "title_variants":
+        items = value if isinstance(value, list) else re.split(r"[,\n]", str(value))
+        return [t.strip() for t in items if str(t).strip()]
+    if key == "title_only":
+        return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "on", "yes")
+    if key in ("max_days_old", "target_postings"):
+        try:
+            return int(str(value).strip())
+        except ValueError:
+            return value          # left as text, so validation rejects it with a clear message
+    return str(value).strip().lower() if key == "country_code" else str(value).strip()
+
+
 def fetch(state: ScoutState) -> dict[str, Any]:
     """Step 3b (LLM + tools): the model decides how to call `search_jobs` for the plan."""
     plan = state["search_plan"]

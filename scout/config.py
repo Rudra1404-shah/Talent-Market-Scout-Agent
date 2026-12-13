@@ -26,6 +26,10 @@ class Settings:
     adzuna_app_id: str = field(default_factory=lambda: os.getenv("ADZUNA_APP_ID", ""))
     adzuna_app_key: str = field(default_factory=lambda: os.getenv("ADZUNA_APP_KEY", ""))
     cache_dir: Path = field(default_factory=lambda: Path(os.getenv("SCOUT_CACHE_DIR", ".cache")))
+    # Reuse LLM answers for identical prompts for 24h (set SCOUT_LLM_CACHE=0 to always call the model).
+    llm_cache: bool = field(default_factory=lambda: os.getenv("SCOUT_LLM_CACHE", "1") != "0")
+    # Web app runs and graph checkpoints, so history and paused runs survive restarts.
+    db_path: Path = field(default_factory=lambda: Path(os.getenv("SCOUT_DB", ".cache/scout.db")))
 
     # "Enough postings?" threshold: below this many relevant postings we broaden.
     min_postings: int = field(default_factory=lambda: int(os.getenv("SCOUT_MIN_POSTINGS", "30")))
@@ -35,6 +39,7 @@ class Settings:
     max_broaden_retries: int = 2      # spec: broaden at most twice
     max_clarify_rounds: int = 2       # ask, then ask once more at most, then assume
     analysis_batch_size: int = 25     # postings per LLM analysis call (batches run in parallel)
+    max_concurrency: int = 6          # cap on parallel graph tasks (batch LLM calls), avoids 429s
     description_chars: int = 600      # description text sent to the LLM per posting
 
 
